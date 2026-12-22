@@ -11,3 +11,7 @@ stt.py
 .env
 .env.*
 !.env.example
+
+# local notes and reports
+RECAPTCHA-OPEN-SOURCE-PROJECTS.html
+RECAPTCHA-OPEN-SOURCE-PROJECTS.md
