@@ -1,12 +1,25 @@
-# open-recaptcha
+# ![open-recaptcha](./assets/overview.svg)
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-Zero-dependency Node CLI: uses `chromium-headless-shell` and a minimal hand-written CDP client to solve **reCAPTCHA v2 audio challenges**, obtain the `#g-recaptcha-response` token, and optionally submit the page form. The architecture mirrors the sibling `open-cloudflare` / `open-safeline` projects: direct flags, a single JSON object on stdout, `--check` / `--stop` / `--help`, a private evidence directory, `ORC_*` environment variables, and zero npm dependencies.
+**open-recaptcha** — A Node.js CLI for automated testing of the reCAPTCHA v2 audio challenge on self-hosted or explicitly authorized test pages.
 
-> Only use against self-hosted labs or test pages you are explicitly authorized to test in the current session; do not mass-farm tokens, replay at high frequency, or target unauthorized sites.
+## Interpreting results
+
+The project focuses on **audio verification in the v2 checkbox flow**. A challenge result and a website’s decision to accept a form submission are separate outcomes.
+
+Image challenges, reCAPTCHA v3 and Enterprise are outside the project’s scope. A test result is not an accessibility audit.
+
+> [!IMPORTANT]
+> **Authorized testing only**<br>
+> Use only approved test pages. Do not collect tokens in bulk or replay requests at high frequency. Keep audio, transcripts, API keys and verification tokens out of public reports.
+
+<details>
+<summary>Disclaimer</summary>
 
 > **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
+
+</details>
 
 ## Scope and boundaries
 

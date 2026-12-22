@@ -1,14 +1,25 @@
-# open-recaptcha
+# ![open-recaptcha](./assets/overview.svg)
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文**　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[安全政策](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
 
-零依赖 Node CLI：用 `chromium-headless-shell` + 自写最小 CDP 客户端自动通过 **reCAPTCHA v2 语音挑战**，
-拿 `#g-recaptcha-response` token，并可选择提交页面表单。架构对齐同仓库的 `open-cloudflare` / `open-safeline`：
-直接标志、单 JSON stdout、`--check` / `--stop` / `--help`、私有证据目录、`ORC_*` 环境变量、零 npm 依赖。
+**open-recaptcha** — 这款 Node.js 命令行工具用于自动化测试 reCAPTCHA v2 语音验证流程，仅限自建或明确授权的测试页面。
 
-> 仅用于你当前会话中明确授权的自部署靶场或测试页面；不要批量刷 token、高频重放或绕过未授权站点。
+## 如何理解结果
+
+项目关注 **v2 复选框中的语音验证**。验证环节的结果和网站最终是否接受表单，是两个不同的问题。
+
+不涵盖图片验证、reCAPTCHA v3 或企业版。一次验证结果也不能替代无障碍评估。
+
+> [!IMPORTANT]
+> **仅限授权测试**<br>
+> 仅限获准的测试页面。禁止批量收集令牌或高频重放请求。公开报告中不要包含音频、转写文本、API 密钥或验证令牌。
+
+<details>
+<summary>免责声明</summary>
 
 > **免责声明**：本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。
+
+</details>
 
 ## 定位与边界
 
