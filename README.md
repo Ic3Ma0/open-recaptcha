@@ -2,30 +2,25 @@
 
 **English** · [简体中文](README.zh-CN.md)　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-**open-recaptcha** — A Node.js CLI for automated testing of the reCAPTCHA v2 audio challenge on self-hosted or explicitly authorized test pages.
+**open-recaptcha** — A zero-dependency Node.js CLI that solves **reCAPTCHA v2 audio challenges** in `chromium-headless-shell`: click the checkbox, switch to the audio challenge, download and transcribe the clip, click Verify, and read the `#g-recaptcha-response` token — optionally submitting the form. One command, one JSON, fully headless.
 
-## Interpreting results
+## Highlights
 
-The project focuses on **audio verification in the v2 checkbox flow**. A challenge result and a website’s decision to accept a form submission are separate outcomes.
+- 🪶 **Under 500 MB memory** — the whole process tree peaks at **~395 MB** including Node (Google demo, macOS arm64), versus **~1.1–1.7 GB** for the original Python DrissionPage implementation and **~622–650 MB** for the first Node version. Full Chrome is never launched.
+- 🥷 **Headless by design** — only `chromium-headless-shell`; no window, no desktop, no display server. Runs on servers, containers and CI.
+- 📦 **Zero npm dependencies** — Node.js ≥ 22 plus a hand-written minimal CDP client (no Puppeteer / Playwright), tuned end to end: in-process GPU, capped renderer heap, no resident `VideoCaptureService`, V8 tuning and a minimal WebSocket implementation.
+- 🧠 **Agent-native** — stdout is always one JSON object with a stable `result`, exit codes and `next_steps`; an agent skill is included.
+- ⚙️ **Token or full submit** — `--submit` clicks the form button; `--token-out <file>` writes the token to a `0600` file (stdout only shows `token_len`).
+- 🔁 **Reusable instance** — reuse a managed headless-shell session across calls; `--check` / `--stop` manage its lifecycle.
 
-Image challenges, reCAPTCHA v3 and Enterprise are outside the project’s scope. A test result is not an accessibility audit.
+## What it does
 
-> [!IMPORTANT]
-> **Authorized testing only**<br>
-> Use only approved test pages. Do not collect tokens in bulk or replay requests at high frequency. Keep audio, transcripts, API keys and verification tokens out of public reports.
-
-<details>
-<summary>Disclaimer</summary>
-
-> **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
-
-</details>
-
-## Scope and boundaries
-
-- **Can do**: reCAPTCHA v2 checkbox → audio challenge (except when `Try again later` rate limiting kicks in) → fill in the answer → Verify → read the token → optionally click the submit button. Same-origin iframes use `direct`; cross-origin iframes prefer OOPIF sessions and fall back to a `frame` isolated world (`Page.createIsolatedWorld` + coordinate clicks) when site isolation is unavailable.
-- **Cannot do**: reCAPTCHA v3 / Enterprise / image challenges / Cloudflare Turnstile (use `open-cloudflare` for Turnstile); it will not automatically bypass target-site login or WAFs.
-- **Headless only**: always uses `chromium-headless-shell` (low memory); no headed mode or full Chrome option.
+| Capability | Detail |
+|---|---|
+| Challenge flow | reCAPTCHA v2 checkbox → **audio challenge** → answer → Verify → read `#g-recaptcha-response` → optional form submit |
+| Iframe handling | same-origin iframes use `direct`; cross-origin prefers OOPIF sessions and falls back to a `frame` isolated world (`Page.createIsolatedWorld` + coordinate clicks) when site isolation is unavailable |
+| Not supported | reCAPTCHA v3 / Enterprise, image challenges, Cloudflare Turnstile (use open-cloudflare for Turnstile) |
+| Headless only | always `chromium-headless-shell` (low memory); no headed mode or full Chrome option |
 
 ## Install and dependencies
 
@@ -157,6 +152,10 @@ Evidence is redacted automatically, but review it manually before sharing.
 
 The Python implementation from the original GitHub project `sarperavci/GoogleRecaptchaBypass` (`legacy/`, `stt.py`) is kept locally for reference only:
 the upstream project declares no open-source license, so it is not distributed with this repository, and DrissionPage/Selenium are no longer needed.
+
+## Disclaimer
+
+This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages. Do not collect tokens in bulk or replay requests at high frequency.
 
 ## License
 

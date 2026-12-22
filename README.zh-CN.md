@@ -2,32 +2,25 @@
 
 [English](README.md) · **简体中文**　 · 　Node.js ≥ 22　 · 　[MIT](LICENSE)　 · 　[安全政策](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
 
-**open-recaptcha** — 这款 Node.js 命令行工具用于自动化测试 reCAPTCHA v2 语音验证流程，仅限自建或明确授权的测试页面。
+**open-recaptcha** — 零依赖 Node.js 命令行工具：用 `chromium-headless-shell` 解决 **reCAPTCHA v2 语音挑战**——点击复选框、切到音频挑战、下载并转写音频、点击 Verify、读取 `#g-recaptcha-response` token，可选提交表单。一条命令、一个 JSON，全程无头。
 
-## 如何理解结果
+## 核心优势
 
-项目关注 **v2 复选框中的语音验证**。验证环节的结果和网站最终是否接受表单，是两个不同的问题。
+- 🪶 **内存占用低于 500 MB** — 整棵进程树（含 Node）峰值仅 **~395 MB**（Google demo，macOS arm64），而原版 Python DrissionPage 实现约 **1.1–1.7 GB**，最初的 Node 版本约 **622–650 MB**。全程不启动完整 Chrome。
+- 🥷 **真无头** — 只用 `chromium-headless-shell`，没有窗口、不需要桌面和显示服务器；服务器、容器、CI 都能跑。
+- 📦 **零 npm 依赖** — 只需要 Node.js ≥ 22 加一个手写的最小 CDP 客户端（不用 Puppeteer / Playwright），并把内存抠到极致：进程合并、renderer 堆限制、去掉常驻 `VideoCaptureService`、V8 调优、最小 WebSocket 实现。
+- 🧠 **Agent 原生** — stdout 永远是单个 JSON，带稳定的 `result`、退出码和 `next_steps`；自带 agent skill。
+- ⚙️ **只取 token 或完整提交** — `--submit` 自动点击表单提交；`--token-out <file>` 把 token 写入 `0600` 文件（stdout 只输出 `token_len`）。
+- 🔁 **实例可复用** — 跨调用复用受管 headless-shell 会话；`--check` / `--stop` 管理生命周期。
 
-不涵盖图片验证、reCAPTCHA v3 或企业版。一次验证结果也不能替代无障碍评估。
+## 它能做什么
 
-> [!IMPORTANT]
-> **仅限授权测试**<br>
-> 仅限获准的测试页面。禁止批量收集令牌或高频重放请求。公开报告中不要包含音频、转写文本、API 密钥或验证令牌。
-
-<details>
-<summary>免责声明</summary>
-
-> **免责声明**：本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。
-
-</details>
-
-## 定位与边界
-
-- **能做**：reCAPTCHA v2 checkbox → 音频挑战（`Try again later` 风控除外）→ 填答案 → Verify →
-  读取 token → 可选点提交按钮。同源 iframe 走 `direct`；跨域 iframe 优先 OOPIF 会话，无 site isolation 时回退 `frame` 隔离世界（`Page.createIsolatedWorld` + 坐标点击）。
-- **不能做**：reCAPTCHA v3 / Enterprise / 图像验证码 / Cloudflare Turnstile（Turnstile 用 `open-cloudflare`）；
-  不会自动绕过目标站点的登录或 WAF。
-- **只跑无头**：固定使用 `chromium-headless-shell`（低内存），不提供有头模式/完整 Chrome 选项。
+| 能力 | 细节 |
+|---|---|
+| 挑战流程 | reCAPTCHA v2 checkbox → **语音挑战** → 填答案 → Verify → 读取 `#g-recaptcha-response` → 可选提交表单 |
+| iframe 处理 | 同源 iframe 走 `direct`；跨域优先 OOPIF 会话，无 site isolation 时回退 `frame` 隔离世界（`Page.createIsolatedWorld` + 坐标点击） |
+| 不支持 | reCAPTCHA v3 / Enterprise、图像验证码、Cloudflare Turnstile（Turnstile 请用 open-cloudflare） |
+| 只跑无头 | 固定使用 `chromium-headless-shell`（低内存），不提供有头模式或完整 Chrome 选项 |
 
 ## 安装与依赖
 
@@ -166,6 +159,10 @@ npm run test:e2e  # 真实 Google demo 过盾 + 提交 + keep-open/--stop/证据
 
 原 GitHub 项目 `sarperavci/GoogleRecaptchaBypass` 的 Python 实现（`legacy/`、`stt.py`）仅作为思路参考保留在本地：
 上游未声明开源许可证，因此不随本仓库分发，也无需依赖 DrissionPage/Selenium。
+
+## 免责声明
+
+本工具仅用于对您拥有或已获得明确授权的系统进行安全测试与研究。使用方式由使用者自行负责；作者不对滥用行为或由此造成的任何损失承担责任。不要批量收集 token 或高频重放请求。
 
 ## 许可证
 
