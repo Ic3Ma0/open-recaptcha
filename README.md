@@ -1,26 +1,24 @@
 # open-recaptcha
 
-零依赖 Node CLI：用 `chromium-headless-shell` + 自写最小 CDP 客户端自动通过 **reCAPTCHA v2 语音挑战**，
-拿 `#g-recaptcha-response` token，并可选择提交页面表单。架构对齐同仓库的 `open-cloudflare` / `open-safeline`：
-直接标志、单 JSON stdout、`--check` / `--stop` / `--help`、私有证据目录、`ORC_*` 环境变量、零 npm 依赖。
+**English** · [简体中文](README.zh-CN.md)
 
-> 仅用于你当前会话中明确授权的自部署靶场或测试页面；不要批量刷 token、高频重放或绕过未授权站点。
+Zero-dependency Node CLI: uses `chromium-headless-shell` and a minimal hand-written CDP client to solve **reCAPTCHA v2 audio challenges**, obtain the `#g-recaptcha-response` token, and optionally submit the page form. The architecture mirrors the sibling `open-cloudflare` / `open-safeline` projects: direct flags, a single JSON object on stdout, `--check` / `--stop` / `--help`, a private evidence directory, `ORC_*` environment variables, and zero npm dependencies.
 
-## 定位与边界
+> Only use against self-hosted labs or test pages you are explicitly authorized to test in the current session; do not mass-farm tokens, replay at high frequency, or target unauthorized sites.
 
-- **能做**：reCAPTCHA v2 checkbox → 音频挑战（`Try again later` 风控除外）→ 填答案 → Verify →
-  读取 token → 可选点提交按钮。同源 iframe 走 `direct`；跨域 iframe 优先 OOPIF 会话，无 site isolation 时回退 `frame` 隔离世界（`Page.createIsolatedWorld` + 坐标点击）。
-- **不能做**：reCAPTCHA v3 / Enterprise / 图像验证码 / Cloudflare Turnstile（Turnstile 用 `open-cloudflare`）；
-  不会自动绕过目标站点的登录或 WAF。
-- **只跑无头**：固定使用 `chromium-headless-shell`（低内存），不提供有头模式/完整 Chrome 选项。
+## Scope and boundaries
 
-## 安装与依赖
+- **Can do**: reCAPTCHA v2 checkbox → audio challenge (except when `Try again later` rate limiting kicks in) → fill in the answer → Verify → read the token → optionally click the submit button. Same-origin iframes use `direct`; cross-origin iframes prefer OOPIF sessions and fall back to a `frame` isolated world (`Page.createIsolatedWorld` + coordinate clicks) when site isolation is unavailable.
+- **Cannot do**: reCAPTCHA v3 / Enterprise / image challenges / Cloudflare Turnstile (use `open-cloudflare` for Turnstile); it will not automatically bypass target-site login or WAFs.
+- **Headless only**: always uses `chromium-headless-shell` (low memory); no headed mode or full Chrome option.
 
-- Node.js **>= 22**（自带最小本机 WebSocket 客户端；无 `node_modules`）
-- `chromium-headless-shell`（Playwright 缓存 / PATH / `--shell` / `ORC_SHELL`）
+## Install and dependencies
+
+- Node.js **>= 22** (bundles a minimal local WebSocket client; no `node_modules`)
+- `chromium-headless-shell` (Playwright cache / PATH / `--shell` / `ORC_SHELL`)
 - `ffmpeg`
-- 可选 Python 3 + `SpeechRecognition`：仅在无 STT key 或 Node STT 失败时回退 `stt.py`
-- 工具目录带 `stt-key.txt`（从 SpeechRecognition 公开默认常量复制，权限 0600，可用 `ORC_STT_KEY` 覆盖）
+- Optional Python 3 + `SpeechRecognition`: only falls back to `stt.py` when there is no STT key or Node STT fails
+- `stt-key.txt` in the tool directory (copied from SpeechRecognition's public default constant, mode 0600; can be overridden with `ORC_STT_KEY`; local file, not tracked in the repo)
 
 ```bash
 cd open-recaptcha
@@ -28,132 +26,125 @@ node --version
 ./bin/open-recaptcha --check --pretty
 ```
 
-安装为命令行与 agent skill（可选，幂等）：
+Install as a CLI and agent skill (optional, idempotent):
 
 ```bash
 bash scripts/install-agent-skill.sh
 ```
 
-## 快速开始
+## Quick start
 
 ```bash
-# Google 官方 reCAPTCHA v2 demo：过盾 + 提交表单
+# Google's official reCAPTCHA v2 demo: solve + submit the form
 ./bin/open-recaptcha --url https://www.google.com/recaptcha/api2/demo --submit --pretty
 
-# 目标页：只取 token 到 0600 文件（stdout 只输出 token_len）
+# Target page: write only the token to a 0600 file (stdout prints only token_len)
 ./bin/open-recaptcha --url https://target.example/form --token-out /tmp/token.json --pretty
 
-# 环境自检 / 停止 keep-open 的浏览器
+# Environment self-check / stop a keep-open browser
 ./bin/open-recaptcha --check --pretty
 ./bin/open-recaptcha --stop --pretty
 ```
 
-完整参数、输出契约、错误处理见 [SKILL-GUIDE.md](SKILL-GUIDE.md)（`--help` 会原样打印它）。
+Full flags, output contract, and error handling are in [SKILL-GUIDE.md](SKILL-GUIDE.md) (`--help` prints it verbatim).
 
-## 结果与退出码
+## Results and exit codes
 
-stdout 永远是单个 JSON（`--help` 除外）：
+stdout is always a single JSON object (except for `--help`):
 
-| `result` | exit | 含义 |
+| `result` | exit | Meaning |
 |---|---|---|
-| `solved` | 0 | 拿到 token（未要求 `--submit`） |
-| `submitted` | 0 | 拿到 token 且 `--submit` 提交成功 |
-| `submit_failed` | 1 | 有 token，但提交后未检测到成功文案 |
-| `throttled` | 1 | Google 报 `Try again later / automated queries`，立即停 |
-| `challenged` | 1 | 音频挑战未通过或验证超时 |
-| `error` | 1 | 运行/环境错误（找不到 shell、未拿到 token 等） |
-| `checked` | 0/1 | `--check` 通过/未通过 |
-| `stopped` / `idle` | 0 | `--stop` 停止成功 / 没有运行中的浏览器 |
+| `solved` | 0 | Got a token (`--submit` not requested) |
+| `submitted` | 0 | Got a token and `--submit` succeeded |
+| `submit_failed` | 1 | Got a token, but no success message was detected after submitting |
+| `throttled` | 1 | Google returned `Try again later / automated queries`; stopped immediately |
+| `challenged` | 1 | Audio challenge failed or verification timed out |
+| `error` | 1 | Runtime/environment error (shell not found, no token obtained, etc.) |
+| `checked` | 0/1 | `--check` passed/failed |
+| `stopped` / `idle` | 0 | `--stop` succeeded / no browser running |
 
-用法错误统一 exit 2；token 值默认不进 stdout / 日志，只在 `--token-out <file>`（0600）里。
+Usage errors always exit 2; token values never go to stdout or logs by default, only to `--token-out <file>` (0600).
 
-## 低内存实现要点
+## Low-memory implementation notes
 
-实测（macOS arm64，Chrome 148 内核的 headless-shell 报 159 UA）：
+Measured on macOS arm64 (headless-shell with a Chrome 148 kernel reporting UA 159):
 
-| 版本 | 峰值内存（整棵进程树，含 Node） | 解题 | 备注 |
+| Version | Peak memory (whole process tree, including Node) | Solve time | Notes |
 |---|---|---|---|
-| Python 原版（DrissionPage） | ~1.1–1.7 GB | 10s+ | 退出慢 |
-| Node 初版 | ~622–650 MB | ~5s | 独立进程模型 |
-| **open-recaptcha（当前）** | **~395 MB** | **~5–11s** | 最新 e2e：395.3 MB / 395.8 MB；解题 6.3s / 10.6s（Google STT 延迟 1.3–6.6s 波动） |
+| Original Python version (DrissionPage) | ~1.1–1.7 GB | 10s+ | Slow to exit |
+| Initial Node version | ~622–650 MB | ~5s | Separate process model |
+| **open-recaptcha (current)** | **~395 MB** | **~5–11s** | Latest e2e: 395.3 MB / 395.8 MB; solve 6.3s / 10.6s (Google STT latency varies 1.3–6.6s) |
 
-构成（Google demo 最新一轮）：renderer ~174–178 MB + browser ~145–147 MB + Node ~71 MB + ps ~2 MB。
-第三方测试页（CleanTalk / CapMonster）因页面资源与挑战图片更多，实测峰值约 458–518 MB，解题 0.4–5.1s。
-Node 侧较之前再降约 10–25 MB；浏览器部分是主要开销。
+Breakdown (latest Google demo run): renderer ~174–178 MB + browser ~145–147 MB + Node ~71 MB + ps ~2 MB.
+Third-party test pages (CleanTalk / CapMonster) have more page resources and challenge images, measuring ~458–518 MB peak and 0.4–5.1s solve time.
+The Node side dropped another ~10–25 MB; the browser is the main cost.
 
-- 进程合并：`--in-process-gpu`、`--disable-features=...AudioServiceOutOfProcess`、
-  `--enable-features=NetworkServiceInProcess2`
-- renderer 限堆：`--js-flags=--max-old-space-size=64 --optimize-for-size`
-- 去掉常驻 `VideoCaptureService`（~50MB）：`lib/stealth-shell.js` 伪造
-  `navigator.mediaDevices.enumerateDevices()` 为原生无权限时的 3 个设备结构，并让 `getUserMedia` reject `NotFoundError`
-- Node 侧 V8 调优：入口最早执行 `lib/tune-v8.mjs`（`--optimize-for-size --max-semi-space-size=1`），
-  避免 CDP/STT 期间堆膨胀；本机 CDP 改用 `lib/ws.mjs` 的最小 `net` WebSocket 实现，
-  不再加载 Node 内置 WebSocket/undici（单连接约省 10–12 MB）
-- 音频下载 + STT：Node 原生 HTTP/CONNECT 隧道（自动读 env 代理 / macOS `scutil --proxy`），
-  `ffmpeg` 直接输出 16k mono FLAC 到 Google Chromium STT 端点；Python 仅作 fallback
-- 已排除：`--single-process`（CDP 断开）、`--enable-low-end-device-mode`（deviceMemory 变 2 指纹风险）、
-  `--disable-gpu-compositing`（renderer 反增）、renderer 侧 `--max-semi-space-size`（无收益）
+- Process consolidation: `--in-process-gpu`, `--disable-features=...AudioServiceOutOfProcess`, `--enable-features=NetworkServiceInProcess2`
+- Renderer heap limit: `--js-flags=--max-old-space-size=64 --optimize-for-size`
+- Drop the resident `VideoCaptureService` (~50 MB): `lib/stealth-shell.js` fakes `navigator.mediaDevices.enumerateDevices()` as the native three-device shape when no permission is granted, and makes `getUserMedia` reject with `NotFoundError`
+- Node-side V8 tuning: `lib/tune-v8.mjs` runs first at entry (`--optimize-for-size --max-semi-space-size=1`) to avoid heap growth during CDP/STT; local CDP uses the minimal `net` WebSocket implementation in `lib/ws.mjs`, no longer loading Node's built-in WebSocket/undici (saves ~10–12 MB per connection)
+- Audio download + STT: Node native HTTP/CONNECT tunnel (auto-reads env proxy / macOS `scutil --proxy`), `ffmpeg` outputs 16k mono FLAC straight to the Google Chromium STT endpoint; Python is fallback only
+- Ruled out: `--single-process` (CDP disconnects), `--enable-low-end-device-mode` (deviceMemory becomes 2, fingerprint risk), `--disable-gpu-compositing` (renderer memory increases instead), renderer-side `--max-semi-space-size` (no gain)
 
-### 通过率相关修复（都在当前代码里）
+### Success-rate fixes (all in the current code)
 
-- UA/UA-CH 对齐较新的正式版 Chrome（过旧内核 UA 会被语音挑战拒绝）
-- `--use-angle=metal` + `--in-process-gpu` 保证 WebGL 可用；iframe 与主文档 screen/language 一致
-- verify 按钮仅在不在视口内时 `scrollIntoView`，并把 iframe 缩放换算进坐标
-  （避免多余滚动让 reCAPTCHA 全屏遮罩挡住 iframe 点击）
-- demo 提交偶发未触发：3s 后若表单仍在补点一次
-- 复用时严格核对 port/profile/shell/UA；不抢其他进程占用的端口
+- UA/UA-CH aligned with recent stable Chrome (older kernel UAs get rejected by the audio challenge)
+- `--use-angle=metal` + `--in-process-gpu` keep WebGL available; iframe and main document share screen/language
+- The verify button is scrolled into view only when outside the viewport, with iframe scaling folded into the coordinates (avoids extra scrolling that lets the reCAPTCHA full-screen overlay block iframe clicks)
+- Demo submit occasionally doesn't fire: retry the click once after 3s if the form is still present
+- Strictly verify port/profile/shell/UA on reuse; never steal a port occupied by another process
 
-## 架构
+## Architecture
 
 ```
 open-recaptcha/
-├── bin/open-recaptcha            符号链接友好启动器
-├── open-recaptcha.mjs            入口：解析参数 / --help / --version / --check / --stop / solve
+├── bin/open-recaptcha            symlink-friendly launcher
+├── open-recaptcha.mjs            entry: parse args / --help / --version / --check / --stop / solve
 ├── lib/
-│   ├── cli.mjs                   版本、日志、同步 writeAll、emit JSON、usageError
-│   ├── options.mjs               直接标志解析、移除项迁移提示、归一化
-│   ├── browser.mjs               headless-shell 查找、buildShellArgs、CDP、launch/reuse/stop、state
-│   ├── page.mjs                  iframe 定位、坐标点击（direct / OOPIF / frame 隔离世界）
-│   ├── solve.mjs                 音频挑战主流程（可注入 page/rec 便于单测）
-│   ├── stt.mjs                   代理隧道、音频下载、Node STT、Python 回退
-│   ├── stealth.mjs               UA/UA-CH 身份、stealth 注入源
-│   ├── stealth-shell.js          页面端 stealth（chrome.*、plugins、mediaDevices 等）
-│   ├── memory.mjs                进程树 RSS 采样（含 Node 自身）
-│   ├── classify.mjs              结果/退出码/next_steps 分类
-│   ├── evidence.mjs              0700 case 目录与 0600 文件
-│   ├── redact.mjs                URL/文本/错误脱敏
-│   └── commands/solve.mjs        完整生命周期编排
-├── test/*.test.mjs               node --test 离线单测与 CLI 契约测试
-├── selftest.mjs                  真实 demo e2e（npm run test:e2e）
-├── stt.py                         可选 Python STT 回退（stt-key.txt 为本地文件，不入库）
-├── legacy/                        历史 Python 参考实现（仅本地保留，不随仓库分发）
-├── skills/open-recaptcha/        agent skill 与 references
+│   ├── cli.mjs                   version, logging, sync writeAll, emit JSON, usageError
+│   ├── options.mjs               direct flag parsing, removed-item migration hints, normalization
+│   ├── browser.mjs               headless-shell discovery, buildShellArgs, CDP, launch/reuse/stop, state
+│   ├── page.mjs                  iframe lookup, coordinate clicks (direct / OOPIF / frame isolated world)
+│   ├── solve.mjs                 audio challenge main flow (page/rec injectable for unit tests)
+│   ├── stt.mjs                   proxy tunnel, audio download, Node STT, Python fallback
+│   ├── stealth.mjs               UA/UA-CH identity, stealth injection source
+│   ├── stealth-shell.js          in-page stealth (chrome.*, plugins, mediaDevices, etc.)
+│   ├── memory.mjs                process-tree RSS sampling (including Node itself)
+│   ├── classify.mjs              result / exit code / next_steps classification
+│   ├── evidence.mjs              0700 case directories and 0600 files
+│   ├── redact.mjs                URL / text / error redaction
+│   └── commands/solve.mjs        full lifecycle orchestration
+├── test/*.test.mjs               node --test offline unit tests and CLI contract tests
+├── selftest.mjs                  real-demo e2e (npm run test:e2e)
+├── stt.py                        optional Python STT fallback (stt-key.txt is local and untracked)
+├── legacy/                       historical Python reference (kept locally only, not distributed)
+├── skills/open-recaptcha/        agent skill and references
 ├── scripts/install-agent-skill.sh
 └── examples/agent-call.mjs
 ```
 
-## 测试
+## Tests
 
 ```bash
-npm test          # 离线单测 + CLI 契约（不需要网络/浏览器）
-npm run test:e2e  # 真实 Google demo 过盾 + 提交 + keep-open/--stop/证据权限检查（会消耗一次挑战）
+npm test          # offline unit tests + CLI contract (no network/browser needed)
+npm run test:e2e  # real Google demo solve + submit + keep-open/--stop/evidence permission checks (uses one challenge)
 ```
 
-`selftest.mjs` 支持 `ORC_E2E_URL` 指向本地/自部署的 reCAPTCHA v2 测试页。
+`selftest.mjs` supports `ORC_E2E_URL` to point at a local or self-hosted reCAPTCHA v2 test page.
 
-## 安全
+## Security
 
-见 [SECURITY.md](SECURITY.md)：只测授权目标；证据 0700/0600；不打印 token/key/cookie；
-`Try again later` 立即停；`--reset-profile` 只清理工具默认 profile；`--stop` 只停 `shell.json` 记录的进程。
-证据会自动脱敏，但分享前请人工复核。
+See [SECURITY.md](SECURITY.md): only test authorized targets; evidence 0700/0600; never print token/key/cookie;
+stop immediately on `Try again later`; `--reset-profile` only cleans the tool's default profile; `--stop` only stops processes recorded in `shell.json`.
+Evidence is redacted automatically, but review it manually before sharing.
 
-## 历史参考
+## Historical reference
 
-原 GitHub 项目 `sarperavci/GoogleRecaptchaBypass` 的 Python 实现（`legacy/`、`stt.py`）仅作为思路参考保留在本地：
-上游未声明开源许可证，因此不随本仓库分发，也无需依赖 DrissionPage/Selenium。
+The Python implementation from the original GitHub project `sarperavci/GoogleRecaptchaBypass` (`legacy/`, `stt.py`) is kept locally for reference only:
+the upstream project declares no open-source license, so it is not distributed with this repository, and DrissionPage/Selenium are no longer needed.
 
-## 许可证
+## License
 
-[MIT](LICENSE) © 2026 Miles Li (Ic3Ma0)。本项目与 Google LLC 无关联，也未获其认可；名称仅指工具所交互的验证码类型。
+[MIT](LICENSE) © 2026 Miles Li (Ic3Ma0). Not affiliated with or endorsed by Google LLC; the name refers only to the captcha type this tool interacts with.
 
-欢迎按 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 参与贡献。
+Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
