@@ -1,0 +1,13 @@
+.open-recaptcha/
+node_modules/
+.DS_Store
+*.tmp
+*.log
+
+# secrets
+stt-key.txt
+legacy/
+stt.py
+.env
+.env.*
+!.env.example

@@ -1,0 +1,19 @@
+{
+  "name": "open-recaptcha",
+  "version": "0.1.0",
+  "description": "open-recaptcha — zero-dependency, agent-native reCAPTCHA v2 audio-challenge CLI (chromium-headless-shell only)",
+  "type": "module",
+  "bin": {
+    "open-recaptcha": "./bin/open-recaptcha"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node selftest.mjs",
+    "test:all": "npm test && npm run test:e2e"
+  }
+}

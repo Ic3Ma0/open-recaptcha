@@ -1,0 +1,13 @@
+#!/bin/sh
+# open-recaptcha 启动器：解析符号链接后交给同目录的 open-recaptcha.mjs。
+SOURCE="$0"
+while [ -h "$SOURCE" ]; do
+  DIR=$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)
+  SOURCE=$(readlink "$SOURCE")
+  case "$SOURCE" in
+    /*) ;;
+    *) SOURCE="$DIR/$SOURCE" ;;
+  esac
+done
+DIR=$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)
+exec node "$DIR/../open-recaptcha.mjs" "$@"
