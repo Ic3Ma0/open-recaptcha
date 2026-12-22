@@ -6,6 +6,8 @@ Zero-dependency Node CLI: uses `chromium-headless-shell` and a minimal hand-writ
 
 > Only use against self-hosted labs or test pages you are explicitly authorized to test in the current session; do not mass-farm tokens, replay at high frequency, or target unauthorized sites.
 
+> **Disclaimer**: This tool is intended for authorized security testing and research on systems you own or have explicit permission to test. You are solely responsible for how you use it; the authors accept no liability for misuse or damages.
+
 ## Scope and boundaries
 
 - **Can do**: reCAPTCHA v2 checkbox → audio challenge (except when `Try again later` rate limiting kicks in) → fill in the answer → Verify → read the token → optionally click the submit button. Same-origin iframes use `direct`; cross-origin iframes prefer OOPIF sessions and fall back to a `frame` isolated world (`Page.createIsolatedWorld` + coordinate clicks) when site isolation is unavailable.
